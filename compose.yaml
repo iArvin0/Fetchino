@@ -1,0 +1,66 @@
+services:
+  telegram-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.bot-api
+      args:
+        BOT_API_REF: ${BOT_API_REF:-5df614c91dab8662cfbb24a501ec89949fdcfebb}
+    restart: unless-stopped
+    init: true
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?Set TELEGRAM_API_ID in .env}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?Set TELEGRAM_API_HASH in .env}
+    volumes:
+      - telegram-api-data:/var/lib/telegram-bot-api
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 60s
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+  fetchino:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      DATA_DIR: /app/data
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env}
+      OWNER_IDS: ${OWNER_IDS:?Set OWNER_IDS in .env}
+      BOT_API_MODE: local
+      BOT_API_URL: http://telegram-api:8081
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-fa}
+      WORKERS: ${WORKERS:-2}
+      MAX_FILE_MB: ${MAX_FILE_MB:-1900}
+      MAX_WORKSPACE_MB: ${MAX_WORKSPACE_MB:-6000}
+      DOWNLOAD_TIMEOUT: ${DOWNLOAD_TIMEOUT:-3600}
+      QUEUE_LIMIT: ${QUEUE_LIMIT:-50}
+      DAILY_QUOTA: ${DAILY_QUOTA:-20}
+      MAX_ITEMS: ${MAX_ITEMS:-10}
+      DOWNLOAD_PROXY: ${DOWNLOAD_PROXY:-}
+    depends_on:
+      telegram-api:
+        condition: service_healthy
+    volumes:
+      - fetchino-data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 2
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+
+volumes:
+  fetchino-data:
+  telegram-api-data:

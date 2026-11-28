@@ -1,0 +1,21 @@
+# Official server built from source. Pin BOT_API_REF to an audited commit for deployments.
+FROM debian:bookworm-slim AS build
+ARG BOT_API_REF=5df614c91dab8662cfbb24a501ec89949fdcfebb
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates cmake g++ make gperf libssl-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git clone --recursive https://github.com/tdlib/telegram-bot-api.git /src \
+    && cd /src && git checkout "$BOT_API_REF" && git submodule update --init --recursive
+RUN cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/install \
+    && cmake --build /build --target install -j2
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3 zlib1g ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* && useradd --uid 10002 --create-home botapi \
+    && mkdir /var/lib/telegram-bot-api && chown botapi:botapi /var/lib/telegram-bot-api
+COPY --from=build /install/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
+USER botapi
+WORKDIR /var/lib/telegram-bot-api
+ENTRYPOINT ["telegram-bot-api"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=12 \
+    CMD curl --silent --output /dev/null --max-time 4 http://127.0.0.1:8081/ || exit 1
+CMD ["--local", "--http-port=8081", "--dir=/var/lib/telegram-bot-api"]

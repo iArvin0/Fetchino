@@ -1,0 +1,6 @@
+include LICENSE README.md CHANGELOG.md SECURITY.md THIRD_PARTY.md CONTRIBUTING.md
+include Dockerfile Dockerfile.bot-api compose.yaml .env.example
+recursive-include docs *.md
+recursive-include tests *.py
+recursive-include scripts *.py
+recursive-include fetchino/vendor *.LICENSE
